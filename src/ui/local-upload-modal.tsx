@@ -1,6 +1,6 @@
 import { insideSyncFolder } from '../bidirectional-sync';
 import type { TFile } from 'obsidian';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useId, useMemo, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import type { UploadDestination } from '../reverse-sync';
 import type { SubscribedTopic } from '../types';
@@ -60,6 +60,7 @@ export function LocalUploadModal({ files, initialFolder, syncFolder = initialFol
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
   const [topicId, setTopicId] = useState('');
+  const destinationHintId = useId();
   const [topics, setTopics] = useState<SubscribedTopic[]>([]);
   const [topicsLoading, setTopicsLoading] = useState(true);
   const [topicsError, setTopicsError] = useState('');
@@ -133,6 +134,7 @@ export function LocalUploadModal({ files, initialFolder, syncFolder = initialFol
           <span>{t('upload.destination')}</span>
           <select
             value={topicId}
+            aria-describedby={!topicId ? destinationHintId : undefined}
             disabled={topicsLoading || topics.length === 0}
             onChange={event => setTopicId((event.target as HTMLSelectElement).value)}
           >
@@ -140,6 +142,7 @@ export function LocalUploadModal({ files, initialFolder, syncFolder = initialFol
             {topics.map(topic => <option key={topic.topic_id} value={topic.topic_id}>{topic.name || topic.topic_id}</option>)}
           </select>
         </label>
+        {!topicId && <div id={destinationHintId} className="getnote-local-upload-destination-hint">{t('upload.destinationDefaultHint')}</div>}
         {topicsLoading && <div role="status">{t('knowledgeBases.loading')}</div>}
         {topicsError && (
           <div role="status">

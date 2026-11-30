@@ -1237,7 +1237,8 @@ body .getnote-tag-select-option input[type="checkbox"] {
   padding: 8px 0;
 }
 
-.getnote-local-upload-destination [role="status"] {
+.getnote-local-upload-destination [role="status"],
+.getnote-local-upload-destination-hint {
   margin-top: 4px;
   color: var(--text-muted);
   font-size: var(--font-ui-small);
@@ -1758,6 +1759,10 @@ body .getnote-tag-select-option input[type="checkbox"] {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.getnote-picker-footer > .getnote-picker-btns:only-child {
+  margin-inline-start: auto;
 }
 
 button.getnote-settings-link {

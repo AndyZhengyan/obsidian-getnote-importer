@@ -1,6 +1,6 @@
 // Central API entry point - delegates to client implementations based on authMode
 import { addNotesToKnowledgeBase as openapiAddNotesToKnowledgeBase, createNote as openapiCreateNote, fetchNotes as openapiFetchNotes, fetchNoteDetail as openapiFetchNoteDetail, fetchRecallSearch as openapiFetchRecallSearch, fetchSubscribedKnowledgeNotes as openapiFetchSubscribedKnowledgeNotes, fetchTopicBloggers as openapiFetchTopicBloggers, fetchTopicContentPreviewPage as openapiFetchTopicContentPreviewPage, fetchTopicContentPreviews as openapiFetchTopicContentPreviews, fetchSubscribedTopics as openapiFetchSubscribedTopics, uploadImage as openapiUploadImage } from './api-clients/openapi-client';
-import { createNote as webapiCreateNote, fetchNotes as webapiFetchNotes, fetchNoteChildren as webapiFetchNoteChildren, fetchNoteDetail as webapiFetchNoteDetail, fetchNoteOriginal as webapiFetchNoteOriginal, fetchSubscribedKnowledgeNotes as webapiFetchSubscribedKnowledgeNotes, fetchTopicContentPreviewPage as webapiFetchTopicContentPreviewPage, fetchTopicContentPreviews as webapiFetchTopicContentPreviews, fetchSubscribedTopics as webapiFetchSubscribedTopics, fetchWritableTopics as webapiFetchWritableTopics, isWebApiAuthenticationError, uploadImage as webapiUploadImage } from './api-clients/webapi-client';
+import { createNote as webapiCreateNote, fetchNotes as webapiFetchNotes, fetchNoteChildren as webapiFetchNoteChildren, fetchNoteDetail as webapiFetchNoteDetail, fetchNoteOriginal as webapiFetchNoteOriginal, fetchAudioAiTranscript as webapiFetchAudioAiTranscript, fetchSubscribedKnowledgeNotes as webapiFetchSubscribedKnowledgeNotes, fetchTopicContentPreviewPage as webapiFetchTopicContentPreviewPage, fetchTopicContentPreviews as webapiFetchTopicContentPreviews, fetchSubscribedTopics as webapiFetchSubscribedTopics, fetchWritableTopics as webapiFetchWritableTopics, isWebApiAuthenticationError, uploadImage as webapiUploadImage } from './api-clients/webapi-client';
 import type { UploadImageOptions } from './api-clients/image-upload';
 import type { WebDirectoryPreviewCursor } from './api-clients/webapi-client';
 import type { GetNoteNote, AuthMode, LinkOriginal, RecallSearchResult, SubscribedTopic } from './types';
@@ -122,6 +122,15 @@ export async function fetchNoteOriginal(
 ): Promise<LinkOriginal | null> {
   if (authMode !== 'web') return null;
   return requestWithWebTokenRefresh({ token, signal }, refreshedToken => webapiFetchNoteOriginal(id, refreshedToken, signal));
+}
+
+/** Reads an existing AI transcript through Web authentication, independently of sync auth mode. */
+export async function fetchAudioAiTranscript(
+  id: string,
+  token: string,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  return requestWithWebTokenRefresh({ token, signal }, refreshedToken => webapiFetchAudioAiTranscript(id, refreshedToken, signal));
 }
 
 export async function fetchNoteChildren(

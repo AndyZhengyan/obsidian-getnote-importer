@@ -1,7 +1,8 @@
 import { isArchivedSyncNote } from './sync-note-state';
 import { App, TFile } from 'obsidian';
-import { fetchAllNotes, fetchNoteChildren, fetchNoteDetail, fetchNoteOriginal, fetchSubscribedKnowledgeNotes } from './api';
+import { fetchAllNotes, fetchNoteChildren, fetchNoteDetail, fetchNoteOriginal, fetchSubscribedKnowledgeNotes, fetchAudioAiTranscript } from './api';
 import { renderNote, renderNoteWithTemplate, generateDisplayTitle } from './note-parser';
+import { readLinkedAudioAiTranscriptName, readTranscriptScalar, renderAudioAiTranscriptBlock, upsertAudioAiTranscriptBlock } from './audio-ai-transcript';
 import { getCategoryDir } from './types';
 import { getAuthCredentials, type GetNoteNote, type Settings, type SyncResult, type SyncResultItem, type SyncScopeOptions } from './types';
 import { applyTagFilter } from './utils/tag-aggregator';
@@ -476,6 +477,88 @@ export class SyncEngine {
     }
   }
 
+  private async enrichAudioAiTranscript(
+    note: GetNoteNote,
+    signal: AbortSignal,
+    existingFile?: TFile,
+    categoryOverride?: string,
+  ): Promise<GetNoteNote> {
+    if (!this.settings.attachmentImport?.audioAiTranscript || !AUDIO_NOTE_TYPES.has(note.note_type)) return note;
+    if (existingFile && this.duplicateLocalUids.has(note.note_id)) {
+      return {
+        ...note,
+        audioAiTranscriptError: t('error.audioAiTranscriptFailed', { message: t('settings.datePath.issue.duplicateUid') }),
+      };
+    }
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    let enriched = { ...note };
+    try {
+      const categoryDir = existingFile
+        ? existingFile.path.slice(0, existingFile.path.lastIndexOf('/'))
+        : await this.ensureNoteCategoryDir(note, categoryOverride ?? getCategoryDir(note.note_type));
+      const assetDir = `${categoryDir}/asset`;
+      const linkedName = existingFile
+        ? readLinkedAudioAiTranscriptName(await this.app.vault.read(existingFile))
+        : undefined;
+      const linkedFile = linkedName ? this.app.vault.getAbstractFileByPath(`${assetDir}/${linkedName}`) : null;
+      const targetPath = linkedFile?.path ?? `${assetDir}/${this.getAudioAssetBaseName(note)}_transcript_ai.md`;
+      const existing = linkedFile ?? this.app.vault.getAbstractFileByPath(targetPath);
+      if (existing) {
+        if (!(existing instanceof TFile)) throw new VaultArtifactConflictError(`AI transcript path is a folder: ${targetPath}`);
+        const raw = await this.app.vault.read(existing);
+        if (readTranscriptScalar(raw, 'dedao_generated_asset') !== 'transcript'
+          || readTranscriptScalar(raw, 'dedao_transcript_variant') !== 'ai'
+          || readTranscriptScalar(raw, 'dedao_parent_uid') !== note.note_id) {
+          throw new VaultArtifactConflictError(`AI transcript path belongs to another file: ${targetPath}`);
+        }
+        enriched.audioAiTranscriptPath = targetPath;
+      } else {
+        const credentials = getAuthCredentials(this.settings);
+        const token = this.settings.webApiToken?.trim() || (credentials.authMode === 'web' ? credentials.token : '');
+        if (!token) {
+          enriched.audioAiTranscriptError = t('error.audioAiTranscriptWebLogin');
+        } else {
+          const transcript = await fetchAudioAiTranscript(note.prime_id ?? note.note_id, token, signal);
+          if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+          if (!transcript?.trim()) {
+            enriched.audioAiTranscriptError = t('error.audioAiTranscriptUnavailable');
+          } else {
+            if (!this.app.vault.getAbstractFileByPath(assetDir)) await this.app.vault.createFolder(assetDir);
+            if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+            const content = `---\ndedao_generated_asset: transcript\ndedao_transcript_variant: ai\ndedao_parent_uid: ${JSON.stringify(note.note_id)}\n---\n# ${generateDisplayTitle(note) || t('picker.noTitle')} — ${t('audioAiTranscript.label')}\n\n${transcript}`;
+            // vault.create fails on a race; never overwrite an existing artifact.
+            await this.app.vault.create(targetPath, content);
+            enriched.audioAiTranscriptPath = targetPath;
+          }
+        }
+      }
+    } catch (err) {
+      if (signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) throw new DOMException('Aborted', 'AbortError');
+      enriched = { ...enriched, audioAiTranscriptError: t('error.audioAiTranscriptFailed', { message: err instanceof Error ? err.message : String(err) }) };
+    }
+    if (existingFile) {
+      if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+      try {
+        const block = renderAudioAiTranscriptBlock(enriched, existingFile.path);
+        const snapshot = await this.app.vault.read(existingFile);
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        if (isArchivedSyncNote(snapshot) || readTranscriptScalar(snapshot, 'uid') !== note.note_id) throw new VaultArtifactConflictError('Note ownership changed; AI transcript reference was not added');
+        // Avoid touching the note or its modification time on subsequent syncs.
+        if (upsertAudioAiTranscriptBlock(snapshot, block) === snapshot) return enriched;
+        await this.app.vault.process(existingFile, content => {
+          if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+          // Recheck ownership inside the atomic update, not only in the UID snapshot.
+          if (isArchivedSyncNote(content) || readTranscriptScalar(content, 'uid') !== note.note_id) throw new VaultArtifactConflictError('Note ownership changed; AI transcript reference was not added');
+          return upsertAudioAiTranscriptBlock(content, block);
+        });
+      } catch (err) {
+        if (signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) throw new DOMException('Aborted', 'AbortError');
+        enriched.audioAiTranscriptError = t('error.audioAiTranscriptFailed', { message: err instanceof Error ? err.message : String(err) });
+      }
+    }
+    return enriched;
+  }
+
   private async writeLinkOriginalAsset(note: GetNoteNote, categoryOverride?: string): Promise<string | null> {
     const originalContent = note.linkOriginal?.content.trim();
     if (!originalContent) return null;
@@ -611,16 +694,18 @@ export class SyncEngine {
       }
       const existingByUid = uidIndex.get(note.note_id);
       if (existingByUid) {
+        let file = existingByUid;
+        let relocated = false;
         if (note.topic_source !== 'subscribed' && categoryOverride && isKnowledgeBaseCategory(categoryOverride)) {
           const categoryDir = this.noteCategoryPath(note, categoryOverride);
-          const file = this.app.vault.getAbstractFileByPath(existingByUid.path);
+          const currentFile = this.app.vault.getAbstractFileByPath(existingByUid.path);
           const basename = existingByUid.path.slice(existingByUid.path.lastIndexOf('/') + 1);
           const expectedPath = `${categoryDir}/${basename}`;
           if (existingByUid.path !== expectedPath) {
             if (this.duplicateLocalUids.has(note.note_id)) {
               throw new VaultArtifactConflictError(`Multiple local files use UID: ${note.note_id}`);
             }
-            if (!(file instanceof TFile) || !await this.isOwnedByNote(file, note.note_id)) {
+            if (!(currentFile instanceof TFile) || !await this.isOwnedByNote(currentFile, note.note_id)) {
               throw new VaultArtifactConflictError(`Local note changed before relocation: ${existingByUid.path}`);
             }
             const target = this.app.vault.getAbstractFileByPath(expectedPath);
@@ -630,12 +715,21 @@ export class SyncEngine {
             const targetPath = target
               ? this.resolveConflict(categoryDir, basename.slice(0, -3))
               : expectedPath;
-            await relocateSyncNote(this.app, file, note.note_id, targetPath);
-            uidIndex.set(note.note_id, file);
-            return { status: 'updated', file, relocated: true };
+            await relocateSyncNote(this.app, currentFile, note.note_id, targetPath);
+            uidIndex.set(note.note_id, currentFile);
+            file = currentFile;
+            relocated = true;
           }
         }
-        return { status: 'skipped', file: existingByUid };
+        const signal = this.abortController?.signal ?? new AbortController().signal;
+        const enriched = await this.enrichAudioAiTranscript(note, signal, file, categoryOverride);
+        const error = enriched.audioAiTranscriptError;
+        return {
+          status: relocated ? 'updated' : 'skipped',
+          file,
+          ...(relocated ? { relocated: true } : {}),
+          ...(error ? { error } : {}),
+        };
       }
 
       const categoryDir = await this.ensureNoteCategoryDir(note, categoryOverride ?? getCategoryDir(note.note_type));
@@ -680,6 +774,7 @@ export class SyncEngine {
         }
       }
     } catch (err) {
+      if (this.abortController?.signal.aborted) throw new DOMException('Aborted', 'AbortError');
       if (err instanceof VaultArtifactConflictError) {
         console.warn(`[DedaoBrain] ${err.message}`);
       } else {
@@ -700,7 +795,7 @@ export class SyncEngine {
       noteType: note.note_type,
       updatedAt: note.updated_at,
       status: writeResult.status,
-      error: writeResult.error,
+      error: writeResult.error ?? note.audioAiTranscriptError,
       ...(writeResult.relocated ? { relocated: true } : {}),
     });
   }
@@ -814,8 +909,9 @@ export class SyncEngine {
       return note;
     }
 
+    const aiEnrichedNote = await this.enrichAudioAiTranscript(note, signal, undefined, categoryOverride);
     try {
-      let enrichedNote = note;
+      let enrichedNote = aiEnrichedNote;
       if (needsAudioDetail || needsRelationDetail || needsImageDetail || (needsLinkOriginalDetail && credentials.authMode !== 'web') || needsRefDetail) {
         const detailId = (note as { prime_id?: string }).prime_id ?? note.note_id;
         const noteDetail = await fetchNoteDetail(
@@ -825,7 +921,7 @@ export class SyncEngine {
           signal,
           credentials.authMode
         );
-        enrichedNote = this.mergeNoteDetail(note, noteDetail);
+        enrichedNote = this.mergeNoteDetail(enrichedNote, noteDetail);
       }
       if (needsLinkOriginalDetail && credentials.authMode === 'web') {
         const detailId = (note as { prime_id?: string }).prime_id ?? note.note_id;
@@ -904,10 +1000,10 @@ export class SyncEngine {
     } catch (err) {
       if (err instanceof VaultArtifactConflictError) {
         console.warn(`[DedaoBrain] ${err.message}`);
-        return { ...note, asset_error: err.message };
+        return { ...aiEnrichedNote, asset_error: err.message };
       }
       console.warn(`[DedaoBrain] Failed to enrich note ${note.note_id}:`, err);
-      return note;
+      return aiEnrichedNote;
     }
   }
 

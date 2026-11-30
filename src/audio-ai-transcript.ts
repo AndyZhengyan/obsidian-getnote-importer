@@ -19,6 +19,21 @@ export function readTranscriptScalar(content: string, key: 'uid' | 'dedao_parent
   return raw && !/^(?:null$|~$|[\[\]{}>|&*!])/.test(raw) ? raw : undefined;
 }
 
+export function readLinkedAudioAiTranscriptName(content: string): string | undefined {
+  const start = content.indexOf(START);
+  const end = content.indexOf(END);
+  if (start < 0 || end < start) return undefined;
+  const block = content.slice(start + START.length, end);
+  const target = /^\r?\n> \[[^\r\n]+\]\(asset\/([^/\r\n]+)\)\r?\n$/.exec(block)?.[1];
+  if (!target) return undefined;
+  try {
+    const name = decodeURIComponent(target);
+    return !/[\/\\\u0000]/.test(name) && name.endsWith('_transcript_ai.md') ? name : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function renderAudioAiTranscriptBlock(note: Pick<GetNoteNote, 'audioAiTranscriptPath' | 'audioAiTranscriptError'>, parentPath?: string): string {
   let body = '';
   if (note.audioAiTranscriptPath) {

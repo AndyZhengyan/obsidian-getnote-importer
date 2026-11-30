@@ -162,6 +162,32 @@ describe('audio AI transcript sync', () => {
     expect(requests.some(url => url.includes('/original'))).toBe(false);
   });
 
+  it('does not modify either local copy when an audio note UID is duplicated', async () => {
+    const requests = remote();
+    const existing = renderNote(note);
+    const f = fixture({ existing });
+    const duplicate = 'Sync/录音笔记/重复.md';
+    await f.app.vault.create(duplicate, existing + '\n另一份笔记');
+    await f.engine.sync();
+    expect(f.files.get(mainPath)?.content).toBe(existing);
+    expect(f.files.get(duplicate)?.content).toBe(existing + '\n另一份笔记');
+    expect(f.files.has(aiPath)).toBe(false);
+    expect(requests.some(url => url.includes('/original'))).toBe(false);
+  });
+
+  it('preserves the linked AI transcript after changing the filename prefix', async () => {
+    const requests = remote();
+    const f = fixture({ existing: renderNote(note), ai: '用户整理过的优化稿' });
+    await f.engine.sync();
+    const linked = f.files.get(mainPath)?.content;
+    expect(linked).toContain('_transcript_ai.md');
+    f.settings.filenamePrefix = 'date';
+    f.settings.webApiToken = '';
+    await f.engine.sync();
+    expect(f.files.get(mainPath)?.content).toBe(linked);
+    expect(requests.some(url => url.includes('/original'))).toBe(false);
+  });
+
   it('accepts legal frontmatter whitespace around the existing UID key', async () => {
     remote();
     const f = fixture({ existing: renderNote(note).replace('uid:', 'uid :') });

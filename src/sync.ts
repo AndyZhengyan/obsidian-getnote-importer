@@ -2,7 +2,7 @@ import { isArchivedSyncNote } from './sync-note-state';
 import { App, TFile } from 'obsidian';
 import { fetchAllNotes, fetchNoteChildren, fetchNoteDetail, fetchNoteOriginal, fetchSubscribedKnowledgeNotes, fetchAudioAiTranscript } from './api';
 import { renderNote, renderNoteWithTemplate, generateDisplayTitle } from './note-parser';
-import { readTranscriptScalar, renderAudioAiTranscriptBlock, upsertAudioAiTranscriptBlock } from './audio-ai-transcript';
+import { readLinkedAudioAiTranscriptName, readTranscriptScalar, renderAudioAiTranscriptBlock, upsertAudioAiTranscriptBlock } from './audio-ai-transcript';
 import { getCategoryDir } from './types';
 import { getAuthCredentials, type GetNoteNote, type Settings, type SyncResult, type SyncResultItem, type SyncScopeOptions } from './types';
 import { applyTagFilter } from './utils/tag-aggregator';
@@ -484,6 +484,12 @@ export class SyncEngine {
     categoryOverride?: string,
   ): Promise<GetNoteNote> {
     if (!this.settings.attachmentImport?.audioAiTranscript || !AUDIO_NOTE_TYPES.has(note.note_type)) return note;
+    if (existingFile && this.duplicateLocalUids.has(note.note_id)) {
+      return {
+        ...note,
+        audioAiTranscriptError: t('error.audioAiTranscriptFailed', { message: t('settings.datePath.issue.duplicateUid') }),
+      };
+    }
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
     let enriched = { ...note };
     try {
@@ -491,8 +497,12 @@ export class SyncEngine {
         ? existingFile.path.slice(0, existingFile.path.lastIndexOf('/'))
         : await this.ensureNoteCategoryDir(note, categoryOverride ?? getCategoryDir(note.note_type));
       const assetDir = `${categoryDir}/asset`;
-      const targetPath = `${assetDir}/${this.getAudioAssetBaseName(note)}_transcript_ai.md`;
-      const existing = this.app.vault.getAbstractFileByPath(targetPath);
+      const linkedName = existingFile
+        ? readLinkedAudioAiTranscriptName(await this.app.vault.read(existingFile))
+        : undefined;
+      const linkedFile = linkedName ? this.app.vault.getAbstractFileByPath(`${assetDir}/${linkedName}`) : null;
+      const targetPath = linkedFile?.path ?? `${assetDir}/${this.getAudioAssetBaseName(note)}_transcript_ai.md`;
+      const existing = linkedFile ?? this.app.vault.getAbstractFileByPath(targetPath);
       if (existing) {
         if (!(existing instanceof TFile)) throw new VaultArtifactConflictError(`AI transcript path is a folder: ${targetPath}`);
         const raw = await this.app.vault.read(existing);

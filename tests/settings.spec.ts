@@ -1763,7 +1763,7 @@ describe('SettingsComponent auth credentials', () => {
       const aiToggle = container.querySelector<HTMLInputElement>('input[aria-label="音频 AI 优化稿"]');
       expect(aiToggle).not.toBeNull();
       expect(aiToggle!.checked).toBe(false);
-      expect(container.querySelector<HTMLInputElement>('input[aria-label="下载附件"]')!.checked).toBe(false);
+      expect(container.querySelector<HTMLInputElement>('input[aria-label="下载附件"]')!.checked).toBe(true);
       expect(container.querySelector<HTMLInputElement>('input[aria-label="音频口水稿"]')!.checked).toBe(true);
       const summary = container.querySelector('[data-attachment-settings] .getnote-setting-summary');
       expect(summary?.textContent).not.toContain('音频 AI 优化稿');
@@ -1798,6 +1798,16 @@ describe('SettingsComponent auth credentials', () => {
     expect(settings.attachmentImport?.audioAiTranscript).toBe(false);
   });
 
+  it('keeps the master on for legacy settings with all standard downloads enabled', async () => {
+    const { container, updateSetting } = renderStatefulSettings(makeSettings());
+    const master = container.querySelector<HTMLInputElement>('input[aria-label="下载附件"]')!;
+    expect(master.checked).toBe(true);
+    await act(() => master.closest('.checkbox-container')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    expect(updateSetting).toHaveBeenCalledWith('attachmentImport', {
+      image: false, audio: false, audioTranscript: false, audioAiTranscript: false, video: false, document: false,
+    });
+  });
+
   it('flips all six child toggles when the master attachment toggle is clicked', async () => {
     const { container, updateSetting } = renderStatefulSettings(makeSettings({
       attachmentImport: { image: true, audio: true, audioTranscript: true, audioAiTranscript: true, video: true, document: true },
@@ -1827,7 +1837,7 @@ describe('SettingsComponent auth credentials', () => {
     expect(childToggles.every(toggle => !toggle.classList.contains('is-enabled'))).toBe(true);
   });
 
-  it('updates all attachment toggles without requiring the settings page to rerender', async () => {
+  it('reenables standard downloads and keeps AI opt-in off after using the master switch', async () => {
     const settings = makeSettings({
       attachmentImport: { image: true, audio: true, audioTranscript: true, audioAiTranscript: true, video: true, document: true },
     });
@@ -1851,7 +1861,7 @@ describe('SettingsComponent auth credentials', () => {
     });
 
     childToggles = Array.from(container.querySelectorAll('.getnote-attachment-options .checkbox-container'));
-    expect(childToggles.every(toggle => toggle.classList.contains('is-enabled'))).toBe(true);
+    expect(childToggles.filter(toggle => toggle.classList.contains('is-enabled'))).toHaveLength(5);
     const attachmentUpdates = updateSetting.mock.calls.filter(([key]) => key === 'attachmentImport');
     expect(attachmentUpdates).toEqual([['attachmentImport', {
       image: false,
@@ -1864,13 +1874,13 @@ describe('SettingsComponent auth credentials', () => {
       image: true,
       audio: true,
       audioTranscript: true,
-      audioAiTranscript: true,
+      audioAiTranscript: false,
       video: true,
       document: true,
     }]]);
   });
 
-  it('enables all child toggles when a mixed attachment master is clicked', async () => {
+  it('enables standard downloads when a mixed attachment master is clicked', async () => {
     const { container, updateSetting } = renderStatefulSettings(makeSettings({
       attachmentImport: { image: true, audio: false, video: true, document: false },
     }));
@@ -1888,12 +1898,12 @@ describe('SettingsComponent auth credentials', () => {
       image: true,
       audio: true,
       audioTranscript: true,
-      audioAiTranscript: true,
+      audioAiTranscript: false,
       video: true,
       document: true,
     });
     const childToggles = Array.from(container.querySelectorAll('.getnote-attachment-options .checkbox-container'));
-    expect(childToggles.every(toggle => toggle.classList.contains('is-enabled'))).toBe(true);
+    expect(childToggles.filter(toggle => toggle.classList.contains('is-enabled'))).toHaveLength(5);
   });
 
   it('disables child attachment toggles when the master is off', async () => {

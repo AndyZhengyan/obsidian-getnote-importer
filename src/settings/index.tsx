@@ -249,7 +249,7 @@ export function SettingsComponent({
     document: settings.attachmentImport?.document !== false,
   }));
   const allAttachmentsOn = attachmentKinds.every(
-    k => attachmentImport[k] === true,
+    k => k === 'audioAiTranscript' || attachmentImport[k] === true,
   );
   const anyAttachmentsOn = attachmentKinds.some(
     k => attachmentImport[k] === true,
@@ -259,7 +259,7 @@ export function SettingsComponent({
       image: value,
       audio: value,
       audioTranscript: value,
-      audioAiTranscript: value,
+      audioAiTranscript: value && attachmentImport.audioAiTranscript === true,
       video: value,
       document: value,
     };

@@ -334,39 +334,35 @@ export function TopicPickerModal({ token, clientId, authMode, onConfirm, onCance
 
   return (
     <div className="getnote-picker">
-      <div className="getnote-picker-header">
-        {activeTopic ? (
-          <>
-            <button className="getnote-topic-back" data-topic-back onClick={closeTopic}>
-              <span aria-hidden="true">←</span>
-              <span>{t('topicPicker.back')}</span>
+      {activeTopic && (
+        <div className="getnote-picker-header">
+          <button className="getnote-topic-back" data-topic-back onClick={closeTopic}>
+            <span aria-hidden="true">←</span>
+            <span>{t('topicPicker.back')}</span>
+          </button>
+          <span className="getnote-picker-header-title">{activeTopic.topic.name || activeTopic.topic.topic_id}</span>
+          {!syncAllActive && <div className="getnote-picker-actions">
+            <button
+              data-topic-select-all
+              onClick={() => {
+                setSelectAllActive(true);
+                setItemsSelected(visibleItems, true);
+              }}
+            >
+              {t('picker.selectAll')}
             </button>
-            <span className="getnote-picker-header-title">{activeTopic.topic.name || activeTopic.topic.topic_id}</span>
-            {!syncAllActive && <div className="getnote-picker-actions">
-              <button
-                data-topic-select-all
-                onClick={() => {
-                  setSelectAllActive(true);
-                  setItemsSelected(visibleItems, true);
-                }}
-              >
-                {t('picker.selectAll')}
-              </button>
-              <button
-                data-topic-select-none
-                onClick={() => {
-                  setSelectAllActive(false);
-                  setItemsSelected(Array.from(selectedItems.values()), false);
-                }}
-              >
-                {t('picker.selectNone')}
-              </button>
-            </div>}
-          </>
-        ) : (
-          <span className="getnote-picker-header-title">{t('topicPicker.title')}</span>
-        )}
-      </div>
+            <button
+              data-topic-select-none
+              onClick={() => {
+                setSelectAllActive(false);
+                setItemsSelected(Array.from(selectedItems.values()), false);
+              }}
+            >
+              {t('picker.selectNone')}
+            </button>
+          </div>}
+        </div>
+      )}
       {activeTopic && !activeTopic.loading && !activeTopic.error && (
         <div className="getnote-topic-toolbar">
           <div className="getnote-topic-scope-selector" role="group" aria-label={t('topicPicker.scope')}>
@@ -539,15 +535,19 @@ export function TopicPickerModal({ token, clientId, authMode, onConfirm, onCance
         )}
       </div>
       <div className="getnote-picker-footer">
-        <span className="getnote-picker-count">
-          {syncAllActive ? t('topicPicker.scope.allSelected') : t('topicPicker.selected', { count: selectedNoteIds.size })}
-          {!syncAllActive && totalItems > 0 && <span style="margin-left: 12px;">{t('topicPicker.loaded', { count: totalItems })}</span>}
-        </span>
+        {activeTopic && (
+          <span className="getnote-picker-count">
+            {syncAllActive ? t('topicPicker.scope.allSelected') : t('topicPicker.selected', { count: selectedNoteIds.size })}
+            {!syncAllActive && totalItems > 0 && <span style="margin-left: 12px;">{t('topicPicker.loaded', { count: totalItems })}</span>}
+          </span>
+        )}
         <div className="getnote-picker-btns">
           <button className="mod-cancel" onClick={onCancel}>{t('topicPicker.cancel')}</button>
-          <button className="mod-cta" disabled={!syncAllActive && selectedNoteIds.size === 0} onClick={handleConfirm}>
-            {t('topicPicker.confirm')}
-          </button>
+          {activeTopic && (
+            <button className="mod-cta" disabled={!syncAllActive && selectedNoteIds.size === 0} onClick={handleConfirm}>
+              {t('topicPicker.confirm')}
+            </button>
+          )}
         </div>
       </div>
     </div>

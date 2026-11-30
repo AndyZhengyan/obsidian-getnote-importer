@@ -60,6 +60,10 @@ describe('TopicPickerModal', () => {
     expect(container.textContent).toContain('Get 笔记使用指南');
     expect(container.textContent).not.toContain('第一篇内容');
     expect(fetchTopicContentPreviewPage).not.toHaveBeenCalled();
+    expect(container.querySelector('.getnote-picker-header')).toBeNull();
+    expect(container.querySelector('.getnote-picker-count')).toBeNull();
+    expect(container.querySelector('.mod-cta')).toBeNull();
+    expect(container.querySelector('.mod-cancel')).not.toBeNull();
 
     await act(async () => {
       (container.querySelector('[data-topic-id="luo"]') as HTMLButtonElement).click();
@@ -83,6 +87,9 @@ describe('TopicPickerModal', () => {
     expect(container.textContent).toContain('加载更多');
     expect(container.textContent).toContain('同步');
     expect(container.textContent).not.toContain('同步专题');
+    expect(container.querySelector('.getnote-picker-header-title')?.textContent).toBe('罗振宇学习笔记');
+    expect(container.querySelector('.getnote-picker-count')).not.toBeNull();
+    expect(container.querySelector('.mod-cta')).not.toBeNull();
 
     await act(async () => {
       (container.querySelector('[data-topic-back]') as HTMLButtonElement).click();
@@ -90,6 +97,7 @@ describe('TopicPickerModal', () => {
 
     expect(container.textContent).toContain('Get 笔记使用指南');
     expect(container.textContent).not.toContain('第一篇内容');
+    expect(container.querySelector('.mod-cta')).toBeNull();
   });
 
   it('loads more topic contents one page at a time', async () => {
@@ -752,7 +760,7 @@ describe('TopicPickerModal', () => {
     expect(container.querySelector('[data-topic-scope-all]')).not.toBeNull();
   });
 
-  it('disables all-content confirmation after returning to the knowledge-base list', async () => {
+  it('clears the all-content choice after returning to the knowledge-base list', async () => {
     vi.mocked(fetchSubscribedTopics).mockResolvedValue([
       { topic_id: 'luo', name: '罗振宇学习笔记' },
     ]);
@@ -780,7 +788,11 @@ describe('TopicPickerModal', () => {
     });
 
     expect(container.textContent).not.toContain('将同步全部内容');
-    expect((container.querySelector('.mod-cta') as HTMLButtonElement).disabled).toBe(true);
+    expect(container.querySelector('.mod-cta')).toBeNull();
+    await act(async () => {
+      (container.querySelector('[data-topic-id="luo"]') as HTMLButtonElement).click();
+    });
+    expect((container.querySelector('[data-topic-scope-selected]') as HTMLInputElement).checked).toBe(true);
   });
 
   it('falls back to the active topic when selected content has no topic metadata', async () => {

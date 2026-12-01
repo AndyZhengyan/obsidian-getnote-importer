@@ -14,11 +14,9 @@ For the story behind the project, see this Chinese article: [我做的得到大�
 
 * * *
 
-## 🎉 1.7.0 — Latest Update
+## 🎉 1.7.1 — Latest Update
 
-- AI-optimized audio transcript downloads are available as an opt-in attachment setting and require Web sign-in.
-- Keyword search can load more results. The knowledge-base picker and upload destination now have clearer guidance.
-- Upload summaries show which notes failed and why. Attachment modules load safely on mobile.
+- Fix a source check error found by the Obsidian Community review and address several syntax and type warnings.
 
 The README keeps only the current release highlights. See [GitHub Releases](https://github.com/AndyZhengyan/obsidian-dedao-brain-sync/releases) for the complete version history.
 

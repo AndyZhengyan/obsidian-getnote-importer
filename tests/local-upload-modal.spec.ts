@@ -103,8 +103,9 @@ describe('LocalUploadModal', () => {
     const { container, onConfirm } = renderModal(vi.fn(), loadTopics);
     const destination = container.querySelectorAll('select')[1];
     expect(destination.selectedOptions[0].textContent).toBe('自动选择上传位置');
-    const destinationHint = container.querySelector('.getnote-local-upload-destination-hint');
-    expect(destinationHint?.textContent).toContain('普通笔记直接上传到得到大脑');
+    const destinationHint = document.getElementById(destination.getAttribute('aria-describedby') ?? '');
+    expect(destinationHint?.classList.contains('getnote-input-hint')).toBe(true);
+    expect(destinationHint?.textContent).toContain('普通笔记不加入知识库');
     expect(destinationHint?.textContent).toContain('上传到对应知识库');
     await vi.waitFor(() => {
       expect(Array.from(destination.options, option => option.value)).toEqual(['', 'mine']);
@@ -118,7 +119,8 @@ describe('LocalUploadModal', () => {
       checkbox.checked = true;
       checkbox.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    expect(container.querySelector('.getnote-local-upload-destination-hint')).toBeNull();
+    expect(destination.hasAttribute('aria-describedby')).toBe(false);
+    expect(destinationHint?.isConnected).toBe(false);
     await act(() => {
       container.querySelector('.mod-cta')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });

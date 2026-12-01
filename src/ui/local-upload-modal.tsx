@@ -142,7 +142,7 @@ export function LocalUploadModal({ files, initialFolder, syncFolder = initialFol
             {topics.map(topic => <option key={topic.topic_id} value={topic.topic_id}>{topic.name || topic.topic_id}</option>)}
           </select>
         </label>
-        {!topicId && <div id={destinationHintId} className="getnote-local-upload-destination-hint">{t('upload.destinationDefaultHint')}</div>}
+        {!topicId && <div id={destinationHintId} className="getnote-input-hint">{t('upload.destinationDefaultHint')}</div>}
         {topicsLoading && <div role="status">{t('knowledgeBases.loading')}</div>}
         {topicsError && (
           <div role="status">

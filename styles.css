@@ -1237,8 +1237,7 @@ body .getnote-tag-select-option input[type="checkbox"] {
   padding: 8px 0;
 }
 
-.getnote-local-upload-destination [role="status"],
-.getnote-local-upload-destination-hint {
+.getnote-local-upload-destination [role="status"] {
   margin-top: 4px;
   color: var(--text-muted);
   font-size: var(--font-ui-small);

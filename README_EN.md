@@ -14,10 +14,11 @@ For the story behind the project, see this Chinese article: [我做的得到大�
 
 * * *
 
-## 🎉 1.6.7 — Latest Update
+## 🎉 1.7.0 — Latest Update
 
-- Dedao Brain authorization uses the official OpenAPI to sync subscribed knowledge bases and blogger content, including original content and appended notes when available.
-- Free accounts can authorize access. Check quotas in the plugin settings or select **Create API Key** to open the official key page.
+- AI-optimized audio transcript downloads are available as an opt-in attachment setting and require Web sign-in.
+- Keyword search can load more results. The knowledge-base picker and upload destination now have clearer guidance.
+- Upload summaries show which notes failed and why. Attachment modules load safely on mobile.
 
 The README keeps only the current release highlights. See [GitHub Releases](https://github.com/AndyZhengyan/obsidian-dedao-brain-sync/releases) for the complete version history.
 

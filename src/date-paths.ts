@@ -1,5 +1,5 @@
 const DATE_TOKEN_PATTERN = /YYYY|MM|DD/g;
-const SAFE_SEPARATOR_PATTERN = /^[\/._ -]*$/;
+const SAFE_SEPARATOR_PATTERN = /^[/._ -]*$/;
 const RESERVED_SEGMENT_PATTERN = /[\\:*?"<>|\0]/;
 const WINDOWS_DEVICE_SEGMENT_PATTERN = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i;
 

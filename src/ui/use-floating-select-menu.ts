@@ -78,9 +78,8 @@ export function useFloatingSelectMenu<TTrigger extends HTMLElement>() {
   const toggleOpen = () => {
     if (!open) {
       const { hostDocument, hostWindow } = resolveHostRealm(rootRef.current);
-      const closeEvent = hostDocument.createEvent('Event');
-      closeEvent.initEvent(CLOSE_FLOATING_SELECTS_EVENT, false, false);
-      hostWindow.dispatchEvent(closeEvent);
+      const HostEvent = hostDocument.defaultView?.Event ?? Event;
+      hostWindow.dispatchEvent(new HostEvent(CLOSE_FLOATING_SELECTS_EVENT));
     }
     setOpen(!open);
   };

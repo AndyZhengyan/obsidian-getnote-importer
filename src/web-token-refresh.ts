@@ -19,7 +19,7 @@ export class WebTokenRefreshCoordinator {
   refresh(): Promise<string> {
     if (this.activeRefresh) return this.activeRefresh;
 
-    this.activeRefresh = this.options.captureToken(this.options.validate, { interactive: false })
+    this.activeRefresh = this.options.captureToken(token => this.options.validate(token), { interactive: false })
       .then(async token => {
         await this.options.persist(token);
         this.failureNotified = false;

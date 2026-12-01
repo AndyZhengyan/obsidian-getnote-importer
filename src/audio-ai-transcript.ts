@@ -16,7 +16,7 @@ export function readTranscriptScalar(content: string, key: 'uid' | 'dedao_parent
     catch { return undefined; }
   }
   if (raw.startsWith("'")) return raw.slice(1, -1).replace(/''/g, "'");
-  return raw && !/^(?:null$|~$|[\[\]{}>|&*!])/.test(raw) ? raw : undefined;
+  return raw && !/^(?:null$|~$|[[\]{}>|&*!])/.test(raw) ? raw : undefined;
 }
 
 export function readLinkedAudioAiTranscriptName(content: string): string | undefined {
@@ -28,7 +28,8 @@ export function readLinkedAudioAiTranscriptName(content: string): string | undef
   if (!target) return undefined;
   try {
     const name = decodeURIComponent(target);
-    return !/[\/\\\u0000]/.test(name) && name.endsWith('_transcript_ai.md') ? name : undefined;
+    if (/[/\\]/.test(name) || name.includes('\0')) return undefined;
+    return name.endsWith('_transcript_ai.md') ? name : undefined;
   } catch {
     return undefined;
   }

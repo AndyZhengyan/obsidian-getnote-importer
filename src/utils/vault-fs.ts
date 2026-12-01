@@ -32,11 +32,10 @@ export async function tryWriteBinary(
 
   if (typeof base === 'string' && base.length > 0) {
     try {
-      // Use Electron's CommonJS loader only when the desktop fast path is needed.
-      /* eslint-disable @typescript-eslint/no-require-imports */
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- Load the Node filesystem only on the desktop fast path.
       const { writeFile, mkdir } = require('fs/promises') as typeof import('fs/promises');
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- Load the Node path helper only on the desktop fast path.
       const path = require('path') as typeof import('path');
-      /* eslint-enable @typescript-eslint/no-require-imports */
       const absPath = path.join(base, vaultPath);
       const absDir = path.dirname(absPath);
       await mkdir(absDir, { recursive: true });

@@ -117,7 +117,7 @@ class ElectronDesktopWebAuthManager implements DesktopWebAuthManager {
   private activeCapture: Promise<string> | null = null;
   private activeCaptureInteractive = false;
   private rejectActiveCapture: ((error: Error) => void) | null = null;
-  private captureTimeout: ReturnType<typeof setTimeout> | null = null;
+  private captureTimeout: number | null = null;
 
   constructor(
     private readonly electron: DesktopWebAuthElectron,
@@ -201,7 +201,7 @@ class ElectronDesktopWebAuthManager implements DesktopWebAuthManager {
         if (!settled) fail(new Error('Desktop Web authentication window closed'));
       });
 
-      this.captureTimeout = setTimeout(() => {
+      this.captureTimeout = window.setTimeout(() => {
         fail(new Error('Desktop Web authentication timed out'));
       }, interactive ? this.timeoutMs : this.silentTimeoutMs);
 
@@ -231,7 +231,9 @@ class ElectronDesktopWebAuthManager implements DesktopWebAuthManager {
         firstError ??= error;
       }
     }
-    if (firstError !== undefined) throw firstError;
+    if (firstError !== undefined) {
+      throw firstError instanceof Error ? firstError : new Error(String(firstError));
+    }
   }
 
   dispose(): void {
@@ -243,7 +245,7 @@ class ElectronDesktopWebAuthManager implements DesktopWebAuthManager {
 
   private cleanupCapture(closeWindow: boolean): void {
     if (this.captureTimeout !== null) {
-      clearTimeout(this.captureTimeout);
+      window.clearTimeout(this.captureTimeout);
       this.captureTimeout = null;
     }
     this.authSession.webRequest.onBeforeSendHeaders(null);

@@ -66,9 +66,8 @@ function closeFloatingSelects(): void {
   const hostDocument = typeof activeDocument === 'undefined' ? document : activeDocument;
   const hostWindow = hostDocument.defaultView
     ?? (typeof activeWindow === 'undefined' ? window : activeWindow);
-  const closeEvent = hostDocument.createEvent('Event');
-  closeEvent.initEvent(CLOSE_FLOATING_SELECTS_EVENT, false, false);
-  hostWindow.dispatchEvent(closeEvent);
+  const HostEvent = hostDocument.defaultView?.Event ?? Event;
+  hostWindow.dispatchEvent(new HostEvent(CLOSE_FLOATING_SELECTS_EVENT));
 }
 
 async function findExistingLegacyDataPath(adapter: PluginDataMigrationAdapter): Promise<string | null> {
@@ -168,7 +167,7 @@ export default class GetNoteSyncPlugin extends Plugin {
   private syncRibbonEl?: HTMLElement;
   private searchRibbonEl?: HTMLElement;
   private lastProgressUpdate = 0;
-  private syncProgressResultTimer: ReturnType<typeof setTimeout> | null = null;
+  private syncProgressResultTimer: number | null = null;
   private autoSyncFailCount = 0;
   private desktopWebAuthManager: DesktopWebAuthManager | null = null;
   private webTokenRefreshCoordinator: WebTokenRefreshCoordinator | null = null;
@@ -297,7 +296,7 @@ export default class GetNoteSyncPlugin extends Plugin {
     // Always run the hourly quota check so the banner clears at UTC+8 midnight
     // even for users who never enable auto-sync.
     if (this.quotaTickIntervalId === undefined) {
-      this.quotaTickIntervalId = window.setInterval(() => this.clearStaleQuotaState(), 60 * 60 * 1000);
+      this.quotaTickIntervalId = window.setInterval(() => { void this.clearStaleQuotaState(); }, 60 * 60 * 1000);
       this.registerInterval(this.quotaTickIntervalId);
     }
 
@@ -314,7 +313,7 @@ export default class GetNoteSyncPlugin extends Plugin {
   onunload(): void {
     this.stopAutoSync();
     this.currentSyncEngine?.cancel();
-    if (this.syncProgressResultTimer) clearTimeout(this.syncProgressResultTimer);
+    if (this.syncProgressResultTimer) window.clearTimeout(this.syncProgressResultTimer);
     setWebTokenRefreshHandler(null);
     this.webTokenRefreshCoordinator = null;
     this.desktopWebAuthManager?.dispose();
@@ -909,8 +908,8 @@ export default class GetNoteSyncPlugin extends Plugin {
       phase,
     };
     this.updateSettingsRuntimeState();
-    if (this.syncProgressResultTimer) clearTimeout(this.syncProgressResultTimer);
-    this.syncProgressResultTimer = setTimeout(() => {
+    if (this.syncProgressResultTimer) window.clearTimeout(this.syncProgressResultTimer);
+    this.syncProgressResultTimer = window.setTimeout(() => {
       if (this.syncProgress.phase !== phase || this.syncProgress.message !== message) return;
       this.syncProgress = { message: '', count: '', percent: undefined, phase: 'active' };
       this.syncProgressResultTimer = null;
@@ -929,10 +928,11 @@ export default class GetNoteSyncPlugin extends Plugin {
     // Obsidian's `app.setting` is internal API; the public TypeScript
     // bindings (1.13+) do not expose it, but the runtime still supports
     // it. Revisit if Obsidian ships a public replacement.
-    // @ts-expect-error — internal API, see comment above
-    this.app.setting.open();
-    // @ts-expect-error — internal API, see comment above
-    this.app.setting.openTabById(this.manifest.id);
+    const { setting } = this.app as App & {
+      setting: { open(): void; openTabById(id: string): void };
+    };
+    setting.open();
+    setting.openTabById(this.manifest.id);
   }
 
   startSync(scopeOptions: SyncScopeOptions): void {

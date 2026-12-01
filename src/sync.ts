@@ -623,7 +623,7 @@ export class SyncEngine {
       }
     }
     if (raw.startsWith("'")) return raw.slice(1, -1).replace(/''/g, "'") || undefined;
-    return raw && !/^(?:null$|~$|[\[\]{}>|&*!])/.test(raw) ? raw : undefined;
+    return raw && !/^(?:null$|~$|[[\]{}>|&*!])/.test(raw) ? raw : undefined;
   }
 
   private async isOwnedByNote(file: TFile, noteId: string): Promise<boolean> {

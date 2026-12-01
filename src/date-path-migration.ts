@@ -1,5 +1,5 @@
 import { isArchivedSyncNote } from './sync-note-state';
-import type { App, CachedMetadata, TFile } from 'obsidian';
+import { TFile, type App, type CachedMetadata } from 'obsidian';
 import { buildCanonicalCategoryDir, formatCreatedDatePath, isKnowledgeBaseCategory, KNOWLEDGE_BASE_CATEGORY } from './date-paths';
 import { getCategoryDir } from './types';
 
@@ -245,12 +245,7 @@ function linkPath(link: string): string {
 
 function fileAtPath(app: MigrationApp, path: string): TFile | null {
   const candidate = app.vault.getAbstractFileByPath(path);
-  return candidate
-    && typeof candidate === 'object'
-    && 'path' in candidate
-    && 'extension' in candidate
-    ? candidate as TFile
-    : null;
+  return candidate instanceof TFile ? candidate : null;
 }
 
 function sourceAssetForLink(app: MigrationApp, file: TFile, link: string): TFile | null {

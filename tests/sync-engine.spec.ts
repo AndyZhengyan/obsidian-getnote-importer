@@ -5703,3 +5703,145 @@ describe('SyncEngine — 跨库同步 (syncKnowledgeBases)', () => {
     }
   });
 });
+
+describe('SyncEngine attachment folder collision (#389)', () => {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+  beforeEach(() => {
+    fetchSpy.mockReset();
+    fetchSpy.mockResolvedValue({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
+    } as Response);
+  });
+
+  afterEach(() => {
+    fetchSpy.mockReset();
+  });
+
+  function makeSettings(): Settings {
+    return {
+      ...DEFAULT_SETTINGS,
+      authMode: 'web',
+      webApiToken: 'test-token',
+      folderName: 'GetNote',
+      datePathGrouping: 'none',
+      attachmentImport: {
+        audio: true,
+        audioTranscript: false,
+        audioAiTranscript: false,
+        image: true,
+        video: false,
+        document: true,
+        unknown: false,
+        linkOriginal: false,
+      },
+      scheduledSync: { ...DEFAULT_SCHEDULED_SYNC },
+    };
+  }
+
+  function makeNote(overrides: Partial<GetNoteNote>): GetNoteNote {
+    return {
+      note_id: 'note-collision-1',
+      title: 'CollisionTest',
+      content: 'Body',
+      note_type: 'plain_text',
+      created_at: '2026-12-01 10:00:00',
+      updated_at: '2026-12-01 10:00:00',
+      tags: [],
+      ...overrides,
+    };
+  }
+
+  it('rejects folder collision and reuses TFile for audio attachments', async () => {
+    const app = makeMockApp();
+    const engine = new SyncEngine(app, makeSettings());
+    const note = makeNote({
+      note_type: 'audio',
+      attachments: [
+        { type: 'audio', url: 'https://mediacdn.umiwi.com/clip.mp3', title: 'clip.mp3' },
+      ],
+    });
+    const baseName = (engine as unknown as { getAudioAssetBaseName: (n: GetNoteNote) => string }).getAudioAssetBaseName(note);
+    const targetPath = `GetNote/testcat/asset/${baseName}_audio.mp3`;
+    const downloadAudio = (engine as unknown as {
+      downloadAudioAsset: (
+        n: GetNoteNote,
+        att: { type: string; url: string; title: string },
+        c?: string,
+      ) => Promise<string | null>;
+    }).downloadAudioAsset.bind(engine);
+
+    app.vault._addFolder(targetPath);
+    await expect(downloadAudio(note, note.attachments![0], 'testcat')).rejects.toThrow(targetPath);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(app.vault.getAbstractFileByPath(targetPath)).toBeInstanceOf(TFolder);
+
+    app.vault._addFile(targetPath, 'existing-audio');
+    await expect(downloadAudio(note, note.attachments![0], 'testcat')).resolves.toBe(targetPath);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('marks note asset_error on folder collision and reuses TFile for image attachments', async () => {
+    const app = makeMockApp();
+    const engine = new SyncEngine(app, makeSettings());
+    const note = makeNote({
+      attachments: [
+        { type: 'image', url: 'https://mediacdn.umiwi.com/pic.png', title: 'pic.png' },
+      ],
+    });
+    const baseName = (engine as unknown as { getFileName: (n: GetNoteNote) => string }).getFileName(note);
+    const targetPath = `GetNote/testcat/asset/${baseName}_image.png`;
+
+    app.vault._addFolder(targetPath);
+    const enrichedConflict = await (engine as unknown as {
+      enrichAudioNote: (n: GetNoteNote, s: AbortSignal, c?: string) => Promise<GetNoteNote>;
+    }).enrichAudioNote(note, new AbortController().signal, 'testcat');
+
+    expect(enrichedConflict.asset_error).toContain(targetPath);
+    expect(enrichedConflict.assetPaths).toBeUndefined();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(app.vault.getAbstractFileByPath(targetPath)).toBeInstanceOf(TFolder);
+
+    app.vault._addFile(targetPath, 'existing-image');
+    const enrichedReuse = await (engine as unknown as {
+      enrichAudioNote: (n: GetNoteNote, s: AbortSignal, c?: string) => Promise<GetNoteNote>;
+    }).enrichAudioNote(note, new AbortController().signal, 'testcat');
+
+    expect(enrichedReuse.asset_error).toBeUndefined();
+    expect(enrichedReuse.assetPaths).toContain(targetPath);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('marks note asset_error on folder collision and reuses TFile for generic attachments', async () => {
+    const app = makeMockApp();
+    const engine = new SyncEngine(app, makeSettings());
+    const note = makeNote({
+      attachments: [
+        { type: 'document', url: 'https://mediacdn.umiwi.com/spec.pdf', title: 'spec.pdf' },
+      ],
+    });
+    const baseName = (engine as unknown as { getFileName: (n: GetNoteNote) => string }).getFileName(note);
+    const targetPath = `GetNote/testcat/asset/${baseName}_spec.pdf`;
+
+    app.vault._addFolder(targetPath);
+    const enrichedConflict = await (engine as unknown as {
+      enrichAudioNote: (n: GetNoteNote, s: AbortSignal, c?: string) => Promise<GetNoteNote>;
+    }).enrichAudioNote(note, new AbortController().signal, 'testcat');
+
+    expect(enrichedConflict.asset_error).toContain(targetPath);
+    expect(enrichedConflict.assetPaths).toBeUndefined();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(app.vault.getAbstractFileByPath(targetPath)).toBeInstanceOf(TFolder);
+
+    app.vault._addFile(targetPath, 'existing-pdf');
+    const enrichedReuse = await (engine as unknown as {
+      enrichAudioNote: (n: GetNoteNote, s: AbortSignal, c?: string) => Promise<GetNoteNote>;
+    }).enrichAudioNote(note, new AbortController().signal, 'testcat');
+
+    expect(enrichedReuse.asset_error).toBeUndefined();
+    expect(enrichedReuse.assetPaths).toContain(targetPath);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});

@@ -341,6 +341,15 @@ export class SyncEngine {
     this.onCancel = fn;
   }
 
+  private resolveExistingAssetFile(targetPath: string, assetLabel: string): string | null {
+    const existing = this.app.vault.getAbstractFileByPath(targetPath);
+    if (!existing) return null;
+    if (existing instanceof TFile) return targetPath;
+    throw new VaultArtifactConflictError(
+      `${assetLabel} target path is a folder, not a file: ${targetPath}`,
+    );
+  }
+
   private async downloadAudioAsset(
     note: GetNoteNote,
     attachment: { type: string; url: string; title: string; duration?: number },
@@ -362,8 +371,9 @@ export class SyncEngine {
       const filename = rawFilename.split('/').pop()!.split('\\').pop()!;
       const targetPath = `${assetDir}/${filename}`;
 
-      // Skip already-existing files
-      if (this.app.vault.getAbstractFileByPath(targetPath)) return targetPath;
+      // Skip already-existing files; fail with conflict if target path is a folder
+      const existingPath = this.resolveExistingAssetFile(targetPath, 'Audio attachment');
+      if (existingPath) return existingPath;
 
       const res = await fetch(attachment.url, { redirect: 'error' });
       if (res.status < 200 || res.status >= 300) {
@@ -374,6 +384,7 @@ export class SyncEngine {
       await tryWriteBinary(this.app, targetPath, arrayBuffer);
       return targetPath;
     } catch (err) {
+      if (err instanceof VaultArtifactConflictError) throw err;
       console.error(`[DedaoBrain] Audio download error:`, err);
       return null;
     }
@@ -401,7 +412,8 @@ export class SyncEngine {
       const filename = imageAssetFilename(this.getAttachmentAssetBaseName(note, categoryOverride), ext, index);
       const targetPath = `${assetDir}/${filename}`;
 
-      if (this.app.vault.getAbstractFileByPath(targetPath)) return targetPath;
+      const existingPath = this.resolveExistingAssetFile(targetPath, 'Image attachment');
+      if (existingPath) return existingPath;
 
       const res = await fetch(attachment.url, { redirect: 'error' });
       if (res.status < 200 || res.status >= 300) {
@@ -412,6 +424,7 @@ export class SyncEngine {
       await tryWriteBinary(this.app, targetPath, arrayBuffer);
       return targetPath;
     } catch (err) {
+      if (err instanceof VaultArtifactConflictError) throw err;
       console.error(`[DedaoBrain] Image download error:`, err);
       return null;
     }
@@ -439,7 +452,8 @@ export class SyncEngine {
       const filename = genericAssetFilename(this.getAttachmentAssetBaseName(note, categoryOverride), attachment.url, index, kind);
       const targetPath = `${assetDir}/${filename}`;
 
-      if (this.app.vault.getAbstractFileByPath(targetPath)) return targetPath;
+      const existingPath = this.resolveExistingAssetFile(targetPath, 'Generic attachment');
+      if (existingPath) return existingPath;
 
       const res = await fetch(attachment.url, { redirect: 'error' });
       if (res.status < 200 || res.status >= 300) {
@@ -450,6 +464,7 @@ export class SyncEngine {
       await tryWriteBinary(this.app, targetPath, arrayBuffer);
       return targetPath;
     } catch (err) {
+      if (err instanceof VaultArtifactConflictError) throw err;
       console.error(`[DedaoBrain] Generic asset download error:`, err);
       return null;
     }
